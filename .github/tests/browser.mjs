@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {chromium} from 'playwright';
-const files = Object.fromEntries(await Promise.all(['index.html','updates.js','sw.js','version.json','apple-touch-icon.png'].map(async name => [name, await readFile(name)])));
-let release = '1.1.0';
+const files = Object.fromEntries(await Promise.all(['index.html','updates.js','sw.js','version.json','apple-touch-icon.png','manifest.webmanifest','icon-192.png','icon-512.png'].map(async name => [name, await readFile(name)])));
+let release = '1.1.1';
 const server = createServer((req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname.split('/').pop() || 'index.html';
   if (!files[path]) {res.writeHead(404).end();return;}
-  const type = path.endsWith('.html')?'text/html':path.endsWith('.json')?'application/json':path.endsWith('.js')?'application/javascript':'image/png';
+  const type = path.endsWith('.html')?'text/html':(path.endsWith('.json')||path.endsWith('.webmanifest'))?'application/json':path.endsWith('.js')?'application/javascript':'image/png';
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});
-  res.end(path.endsWith('.png')?files[path]:files[path].toString().replaceAll('1.1.0',release));
+  res.end(path.endsWith('.png')?files[path]:files[path].toString().replaceAll('1.1.1',release));
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const url = 'http://127.0.0.1:'+server.address().port+'/TaroScore/';
@@ -20,7 +20,22 @@ const errors=[];page.on('pageerror',err=>errors.push(err.message));
 try {
   await page.goto(url);
   await page.locator('#appVersion').waitFor();
-  assert.equal(await page.locator('#appVersion').innerText(),'1.1.0');
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('Page.enable');
+  const manifest=await cdp.send('Page.getAppManifest');
+  assert.equal(manifest.errors.length,0,JSON.stringify(manifest.errors));
+  assert.equal(JSON.parse(manifest.data).display,'standalone');
+  assert.equal(JSON.parse(manifest.data).id,'/TaroScore/');
+  for (const size of [192,512]){
+    const png=files['icon-'+size+'.png'];
+    assert.equal(png.readUInt32BE(16),size);
+    assert.equal(png.readUInt32BE(20),size);
+  }
+  await page.waitForFunction(()=>navigator.serviceWorker.controller);
+  const installability=await cdp.send('Page.getInstallabilityErrors');
+  assert.deepEqual(installability.installabilityErrors,[]);
+  console.log('PASS: manifeste chargé sans erreur, icônes PNG 192/512, aucun blocage d’installation Chromium.');
+  assert.equal(await page.locator('#appVersion').innerText(),'1.1.1');
   await page.locator('#board input').first().fill('Sébastien');
   await page.locator('#btnNew').click();
   assert.equal(await page.locator('#cSuit button').count(),5);
@@ -41,13 +56,13 @@ try {
   // Nouvelle publication pendant une saisie : pas de rechargement avant validation.
   await page.locator('#btnNew').click();
   await page.getByRole('button',{name:'♥ Cœur',exact:true}).click();
-  release='1.1.1';
+  release='1.1.2';
   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await page.waitForFunction(()=>document.querySelector('#updateStatus').textContent.includes('après la saisie'));
-  assert.equal(await page.locator('#appVersion').innerText(),'1.1.0');
+  assert.equal(await page.locator('#appVersion').innerText(),'1.1.1');
   assert.equal(await page.locator('#vDonne').isVisible(),true);
   await page.locator('#btnOkDonne').click();
-  await page.waitForFunction(()=>document.querySelector('#appVersion').textContent==='1.1.1');
+  await page.waitForFunction(()=>document.querySelector('#appVersion').textContent==='1.1.2');
   const after = JSON.parse(await page.evaluate(()=>localStorage.getItem('tarot-state')));
   assert.equal(after.donnes.length,2);
   assert.deepEqual(after.donnes[0],state.donnes[0]);

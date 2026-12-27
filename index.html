@@ -4,13 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Tarot — Scores</title>
-<meta name="app-version" content="1.1.0">
+<meta name="app-version" content="1.1.1">
 <meta name="theme-color" content="#101a12">
 <!-- iPhone / iPad : ajout à l'écran d'accueil depuis Safari (plein écran, icône, nom) -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tarot Score">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root{
@@ -891,7 +893,7 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
   save();
 })();
 </script>
-<footer class="appFooter">TaroScore · version <span id="appVersion">1.1.0</span><br>
+<footer class="appFooter">TaroScore · version <span id="appVersion">1.1.1</span><br>
 <span id="updateStatus" role="status">Vérification des mises à jour automatique</span></footer>
 <script src="updates.js"></script>
 </body>

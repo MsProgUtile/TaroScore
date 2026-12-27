@@ -1,9 +1,9 @@
 /* Changer VERSION à chaque publication, avec version.json et index.html. */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const PREFIX = 'tarotscore-shell-';
 const CACHE = PREFIX + VERSION;
 const BASE = new URL('./', self.location.href);
-const FILES = ['index.html', 'updates.js', 'apple-touch-icon.png'];
+const FILES = ['index.html', 'updates.js', 'apple-touch-icon.png', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);

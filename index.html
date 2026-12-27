@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Tarot — Scores</title>
+<meta name="app-version" content="1.1.0">
 <meta name="theme-color" content="#101a12">
 <!-- iPhone / iPad : ajout à l'écran d'accueil depuis Safari (plein écran, icône, nom) -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -148,6 +149,9 @@
     background:var(--accent);color:#101a12;font-weight:800;font-size:14px;padding:10px 16px;
     border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;}
   .toast.on{opacity:1;}
+  .appFooter{max-width:520px;margin:20px auto 4px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6;}
+  .chip{white-space:nowrap;}
+  .chip[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:2px;}
 </style>
 </head>
 <body>
@@ -201,6 +205,8 @@
       <div class="chips" id="cTaker"></div>
       <div class="lbl" id="lblPartner">Appelé (partenaire)</div>
       <div class="chips" id="cPartner"></div>
+      <div class="lbl">Couleur demandée (facultatif)</div>
+      <div class="chips" id="cSuit" aria-label="Couleur demandée"></div>
       <div class="lbl">Contrat</div>
       <div class="chips" id="cContrat"></div>
       <div class="lbl">Bouts (oudlers) de l'attaque</div>
@@ -465,6 +471,7 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
     pab: 10,                          // petit au bout (× mult. du contrat)
     poignees: { s:20, d:30, t:40 }    // simple / double / triple
   };
+  var SUITS = { trefle:'♣ Trèfle', pique:'♠ Pique', coeur:'♥ Cœur', carreau:'♦ Carreau' };
   var COLORS = ['#4dd4ff','#ff8fab','#ffd166','#8affc1','#c9a2ff','#ffb26b'];
   var MAX_PLAYERS = 6, MIN_ACTIVE = 2;
   var DEFNAMES = ['Joueur 1','Joueur 2','Joueur 3','Joueur 4','Joueur 5','Joueur 6'];
@@ -535,6 +542,7 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
   function show(name){
     for (var k in views) views[k].classList.toggle('hidden', k!==name);
     window.scrollTo(0,0);
+    window.dispatchEvent(new Event('tarot-viewchange'));
   }
   function el(id){ return document.getElementById(id); }
 
@@ -660,7 +668,7 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
         var v = d.deltas[pid];
         dl += '<span>'+esc(shortName(pid))+' <b class="'+(v>=0?'pos':'neg')+'">'+(v>=0?'+':'')+fmt(v)+'</b></span>';
       }
-      var primes = '';
+      var primes = d.suit && SUITS[d.suit] ? ' · Couleur demandée : '+SUITS[d.suit] : '';
       if (d.pab==='att') primes += ' · Petit au bout (att.)';
       if (d.pab==='def') primes += ' · Petit au bout (déf.)';
       if (d.poigA) primes += ' · Poignée '+TarotCalc.POIGNEES[d.poigA]+' (att.)';
@@ -692,12 +700,13 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
 
   /* ---------------- Écran nouvelle donne ---------------- */
   var form = { taker:0, partner:null, contrat:'garde', bouts:2, pts:41, chelem:'non',
-               pab:'non', poigA:null, poigD:null };
+               pab:'non', poigA:null, poigD:null, suit:null };
 
   function chipRow(container, items, isActive, onPick){
     var c = el(container); c.innerHTML='';
     items.forEach(function(it){
       var b = document.createElement('button');
+      b.setAttribute('aria-pressed', String(!!isActive(it.v)));
       b.type='button'; b.className='chip'+(isActive(it.v)?' active':''); b.textContent=it.t;
       b.addEventListener('click', function(){ onPick(it.v); renderForm(); });
       c.appendChild(b);
@@ -716,6 +725,9 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
       var opts = [{v:null, t:'Seul'}].concat(players.filter(function(p){return p.v!==form.taker;}));
       chipRow('cPartner', opts, function(v){return v===form.partner;}, function(v){ form.partner=v; });
     } else form.partner=null;
+    chipRow('cSuit', [{v:null,t:'Non précisée'}].concat(Object.keys(SUITS).map(function(k){
+      return {v:k,t:SUITS[k]};
+    })), function(v){return v===form.suit;}, function(v){form.suit=v;});
     var contrats=[]; for (var k in TarotCalc.CONTRATS) contrats.push({v:k, t:TarotCalc.CONTRATS[k]});
     chipRow('cContrat', contrats, function(v){return v===form.contrat;}, function(v){ form.contrat=v; });
     chipRow('cBouts', [0,1,2,3].map(function(b){return {v:b,t:String(b)};}),
@@ -759,7 +771,7 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
   el('btnNew').addEventListener('click', function(){
     var ids = activeIds();
     if (ids.indexOf(form.taker)===-1) form.taker = ids[0];   // le preneur mémorisé a pu être retiré entretemps
-    form.partner=null; form.chelem='non'; form.pab='non'; form.poigA=null; form.poigD=null;
+    form.suit=null; form.partner=null; form.chelem='non'; form.pab='non'; form.poigA=null; form.poigD=null;
     form.pts = state.settings.seuils[form.bouts];   // préremplit au seuil courant
     show('donne'); renderForm();
   });
@@ -768,7 +780,7 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
   el('btnOkDonne').addEventListener('click', function(){
     var r = TarotCalc.compute(form, state.settings, activeIds());
     state.donnes.push({
-      taker:form.taker, partner:r.partner, contrat:form.contrat, bouts:form.bouts,
+      suit:form.suit, taker:form.taker, partner:r.partner, contrat:form.contrat, bouts:form.bouts,
       pts:form.pts, chelem:form.chelem, pab:form.pab, poigA:form.poigA, poigD:form.poigD,
       S:r.S, ecart:r.ecart, gagne:r.gagne, seuil:r.seuil, deltas:r.deltas
     });
@@ -879,5 +891,8 @@ if (typeof module!=='undefined') module.exports = TarotCalc; // pour les tests
   save();
 })();
 </script>
+<footer class="appFooter">TaroScore · version <span id="appVersion">1.1.0</span><br>
+<span id="updateStatus" role="status">Vérification des mises à jour automatique</span></footer>
+<script src="updates.js"></script>
 </body>
 </html>
